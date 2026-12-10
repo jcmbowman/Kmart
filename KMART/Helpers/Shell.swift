@@ -10,6 +10,37 @@ import Foundation
 /// Struct used to perform all **Shell** operations.
 struct Shell {
 
+    /// Read the client ID and secret stored by API Secret Distribution.
+    static func readAPIClient(service: String) -> (id: String, secret: String)? {
+        let arguments = ["find-generic-password", "-s", service]
+        let keychain = "/Library/Keychains/System.keychain"
+        guard let metadata = securityOutput(arguments + [keychain]),
+            let account = metadata.range(of: #"(?m)^\s*"acct"<blob>="[^"\r\n]+"[ \t]*$"#, options: .regularExpression),
+            let clientID = metadata[account].split(separator: "\"").last,
+            var secret = securityOutput(arguments + ["-a", String(clientID), "-w", keychain]) else {
+            return nil
+        }
+        // security adds a newline to its output.
+        if secret.last == "\n" { secret.removeLast() }
+        guard !secret.isEmpty else { return nil }
+        return (String(clientID), secret)
+    }
+
+    private static func securityOutput(_ arguments: [String]) -> String? {
+        let process = Process()
+        let output = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/security")
+        process.arguments = arguments
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+
+        guard (try? process.run()) != nil else { return nil }
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
     /// Check for lint and return a list of Lint objects.
     ///
     /// - Parameters:

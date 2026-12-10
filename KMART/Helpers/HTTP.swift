@@ -249,28 +249,57 @@ struct HTTP {
     /// - Returns: A valid Jamf API bearer token.
     private static func refreshToken(using configuration: Configuration) async throws -> (value: String, expiration: Date) {
 
-        guard let url: URL = URL(string: "\(configuration.url)/api/v1/auth/token") else {
+        let client = configuration.apiClient
+        let path = client == nil ? "/api/v1/auth/token" : "/api/oauth/token"
+        guard let url: URL = URL(string: configuration.url + path) else {
             throw KmartError.invalidURL
         }
 
         var request: URLRequest = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("Basic \(configuration.credentials)", forHTTPHeaderField: "Authorization")
+        if let client = client {
+            var form = URLComponents()
+            form.queryItems = [
+                URLQueryItem(name: "grant_type", value: "client_credentials"),
+                URLQueryItem(name: "client_id", value: client.id),
+                URLQueryItem(name: "client_secret", value: client.secret)
+            ]
+            request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+            // Form decoders treat a literal plus as a space.
+            request.httpBody = form.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B").data(using: .utf8)
+        } else {
+            request.setValue("Basic \(configuration.credentials)", forHTTPHeaderField: "Authorization")
+        }
 
+        let requestedAt = Date()
         let (data, urlResponse): (Data, URLResponse) = try await URLSession.shared.data(for: request)
 
-        guard let httpURLResponse: HTTPURLResponse = urlResponse as? HTTPURLResponse,
-            let dictionary: [String: Any] = try JSONSerialization.jsonObject(with: data, options: []) as? [String: Any],
-            let value: String = dictionary["token"] as? String,
-            let expires: String = dictionary["expires"] as? String else {
-            PrettyPrint.print("Unable to find 'token' and 'expires' keys in URL response", prefixColor: .red)
-            throw KmartError.missingKey
+        guard let httpURLResponse = urlResponse as? HTTPURLResponse else {
+            throw KmartError.invalidURLResponse
         }
 
         guard httpURLResponse.statusCode == 200 else {
             PrettyPrint.print(HTTP.errorMessage(httpURLResponse.statusCode, for: url), prefixColor: .red)
             throw KmartError.invalidStatusCode
+        }
+
+        guard let dictionary = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw KmartError.invalidData
+        }
+
+        if client != nil {
+            guard let value = dictionary["access_token"] as? String, !value.isEmpty,
+                let expiresIn = dictionary["expires_in"] as? Int, expiresIn > 0 else {
+                PrettyPrint.print("Invalid OAuth token response. Expected 'access_token' and 'expires_in'.", prefixColor: .red)
+                throw KmartError.invalidData
+            }
+            return (value, requestedAt.addingTimeInterval(Double(expiresIn)))
+        }
+
+        guard let value = dictionary["token"] as? String, let expires = dictionary["expires"] as? String else {
+            PrettyPrint.print("Unable to find 'token' and 'expires' keys in URL response", prefixColor: .red)
+            throw KmartError.missingKey
         }
 
         let dateFormatter: DateFormatter = DateFormatter()

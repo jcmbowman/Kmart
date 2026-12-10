@@ -8,6 +8,8 @@
 	<string>https://myorg.jamfcloud.com</string>
 	<key>credentials</key>
 	<string>base_64_encoded_username:password</string>
+	<key>api_credential_name</key>
+	<string></string>
 	<key>api_requests</key>
 	<integer>4</integer>
 	<key>api_timeout</key>

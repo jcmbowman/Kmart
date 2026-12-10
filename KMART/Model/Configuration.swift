@@ -16,6 +16,8 @@ struct Configuration {
     var url: String = ""
     /// Jamf Pro API credentials.
     var credentials: String = ""
+    /// Jamf OAuth client credentials loaded from the System Keychain.
+    private(set) var apiClient: (id: String, secret: String)?
     /// Number of concurrent API requests.
     var requests: Int = 4
     /// Number of seconds before a timeout.
@@ -95,12 +97,26 @@ struct Configuration {
 
         url = urlString
 
-        guard let credentialsString: String = dictionary["credentials"] as? String else {
-            PrettyPrint.print("Missing 'credentials' key in configuration file.", prefixColor: .red)
+        let configuredName = dictionary["api_credential_name"]
+        if let configuredName = configuredName, !(configuredName is String), !(configuredName is NSNull) {
+            PrettyPrint.print("'api_credential_name' must be a string.", prefixColor: .red)
             return false
         }
 
-        credentials = credentialsString
+        if let credentialName = configuredName as? String,
+            !credentialName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            let service = "API Secret - \(credentialName)"
+            guard let client = Shell.readAPIClient(service: service) else {
+                PrettyPrint.print("Cannot read System Keychain credential for '\(service)'.", prefixColor: .red)
+                return false
+            }
+            apiClient = client
+        } else if let credentialsString = dictionary["credentials"] as? String {
+            credentials = credentialsString
+        } else {
+            PrettyPrint.print("Missing 'credentials' key in configuration file.", prefixColor: .red)
+            return false
+        }
 
         if let int: Int = dictionary["api_requests"] as? Int {
             requests = int

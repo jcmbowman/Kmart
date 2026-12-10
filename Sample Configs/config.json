@@ -2,6 +2,7 @@
   "name": "KMART Report",
   "url": "https://myorg.jamfcloud.com",
   "credentials": "base_64_encoded_username:password",
+  "api_credential_name": "",
   "api_requests": 4,
   "api_timeout": 10,
   "reports": {

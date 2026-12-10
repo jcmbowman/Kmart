@@ -74,9 +74,7 @@ OPTIONS:
 
 - See [Sample Configs](Sample%20Configs) for all configuration options.
 
-  **Note**: Use the following command to encode your credentials in the configuration file:
-
-  `printf 'username:password' | iconv --to-code ISO-8859-1 | base64`
+  Set `api_credential_name` to the name of a Jamf OAuth credential installed by API Secret Distribution. Kmart reads the client ID and secret from the macOS System Keychain. Existing configurations can continue to use `credentials`.
 
 - For Slack integration, read [Basic app setup](https://api.slack.com/authentication/basics) to create a Slack app with a Bot token.
 

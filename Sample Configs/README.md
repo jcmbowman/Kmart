@@ -20,6 +20,7 @@
   - [name](#name)
   - [url](#url)
   - [credentials](#credentials)
+  - [api_credential_name](#api_credential_name)
   - [api_requests](#api_requests)
   - [api_timeout](#api_timeout)
 - [Reports](#reports)
@@ -115,11 +116,19 @@ The following keys are found at the **root** of every configuration file.
 
 ### credentials
 
-- **Description:** Base 64 encoded credentials for the Jamf Pro API user
+- **Description:** Base64-encoded credentials for the legacy Jamf Pro API user
 - **Type:** `string`
-- **Required:** `true`
+- **Required:** When `api_credential_name` is omitted or blank
 
-**Note**: Use `printf 'username:password' | iconv --to-code ISO-8859-1 | base64 --input -` to encode credentials.
+**Note**: Use `printf 'username:password' | iconv --to-code ISO-8859-1 | base64` to encode legacy credentials. Base64 does not encrypt them.
+
+### api_credential_name
+
+- **Description:** Name of the Jamf OAuth credential in API Secret Distribution, for example `Jamf API - Kmart Reports`
+- **Type:** `string`
+- **Required:** When using a distributed Jamf OAuth client
+
+Kmart looks up the generic password service `API Secret - <name>` in the System Keychain. The item's account is the OAuth client ID and its password is the client secret. A populated `api_credential_name` takes precedence over `credentials`. If the item is missing or unreadable, Kmart exits with an error.
 
 ### api_requests
 
